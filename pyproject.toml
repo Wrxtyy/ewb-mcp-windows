@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ewb-mcp"
+version = "0.1.0"
+description = "MCP server, native .ewb codec, and EWB 5.12 launcher (native Windows / Wine on Linux)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = ["mcp>=1.9.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+windows = ["pillow>=10.0"]
+imaging = ["pillow>=10.0"]
+
+[project.scripts]
+ewb-mcp = "ewb_mcp.server:main"
+ewb-codec = "ewb_mcp.codec:main"
+ewb-launch = "ewb_mcp.wine_launcher:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
