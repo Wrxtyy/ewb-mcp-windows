@@ -150,6 +150,28 @@ _EXACT_PINS: dict[str, dict[int, dict[int, tuple[int, int, int]]]] = {
             3: (52, -4, DIR_DOWN),
         },
     },
+    # --- Digital ExtComps & word generator -----------------------------------
+    # Offsets below are measured directly from the stock EWB 5.12 sample
+    # circuits (CIRCUITS\gates.ewb, freqdbl2.ewb, 7493.ewb, adder.ewb, ...).
+    # Unlike analog Comps, these symbols anchor at their bottom-left corner and
+    # the catalog's center-relative PinSpec values must NOT be used for wiring.
+    "xor2": {
+        # 60x30 body: A=(0,25), B=(0,5), Y=(60,15), rotation 0
+        0: {
+            0: (0, 25, DIR_LEFT),
+            1: (0, 5, DIR_LEFT),
+            2: (60, 15, DIR_RIGHT),
+        },
+    },
+    "probe": {
+        # DIGITAL:ProbeR / ProbeB / Probe - pin on the side of the 40x30 body
+        0: {0: (40, 15, DIR_RIGHT)},
+        2: {0: (0, 15, DIR_LEFT)},
+    },
+    "word_generator": {
+        # Verified in 7493.EWB / adder.ewb: D0 is the RIGHTMOST pin, 10 px pitch
+        0: {i: (170 - 10 * i, 0, DIR_DOWN) for i in range(16)},
+    },
 }
 
 # Approximate component body boxes (x0, y0, x1, y1) relative to element anchor (x, y)
@@ -167,6 +189,9 @@ _BODY_BOXES: dict[str, dict[int, tuple[int, int, int, int]]] = {
     "bode_plotter": {0: (-2, 0, 62, 28)},
     "oscilloscope": {0: (-2, 0, 46, 28)},
     "multimeter": {0: (-2, 0, 40, 28)},
+    "xor2": {0: (0, 0, 60, 30)},
+    "probe": {0: (0, 0, 40, 30), 2: (0, 0, 40, 30)},
+    "word_generator": {0: (0, 0, 180, 60)},
 }
 
 

@@ -43,6 +43,14 @@ from ewb_mcp.paths import (
 DEFAULT_EWB_DIR = default_ewb_dir()
 DEFAULT_PREFIX_DIR = default_prefix_dir()
 DEFAULT_DESKTOP_NAME = "EWB512"
+
+# EWB 5.12 ignores command-line arguments.  On start it opens the file named
+# ``Files.ewb`` from its current working directory; if that file is missing it
+# pops a modal "Could not open file" box that blocks every later File->Open
+# command.  Staging the circuit under that exact name is the only reliable way
+# to open a file without GUI automation.
+LIVE_SUBDIR = "live"
+LIVE_DOCUMENT = "Files.ewb"
 DEFAULT_RESOLUTION = "1280x960"
 MARKER_FILE = ".ewb_mcp_prefix_v1"
 
@@ -300,8 +308,9 @@ def build_launch_command(
                 "Use mode='visible' (the app runs natively and can be minimised)."
             )
         cmd = [str(cfg.wewb_exe.expanduser().resolve())]
-        if circuit_path is not None:
-            cmd.append(str(pathlib.Path(circuit_path).expanduser().resolve()))
+        # EWB 5.12 ignores command-line arguments.  Callers stage the circuit
+        # as ``Files.ewb`` in the launch directory instead (see
+        # :func:`stage_windows_circuit`).
         return cmd
 
     wine = shutil.which("wine") or "wine"
@@ -328,6 +337,39 @@ def build_launch_command(
     return cmd
 
 
+def windows_live_dir(cfg: WineConfig) -> pathlib.Path:
+    """Return a directory EWB can safely open ``Files.ewb`` from.
+
+    EWB 5.12 is an ANSI Win32 application, so prefer an ASCII-only path even
+    when the configured state directory contains non-ASCII characters.
+    """
+    public_dir = pathlib.Path(os.environ.get("PUBLIC", r"C:\Users\Public"))
+    candidates = [
+        cfg.wineprefix / LIVE_SUBDIR,
+        public_dir / "Documents" / "ewb-mcp" / LIVE_SUBDIR,
+    ]
+    for candidate in candidates:
+        if str(candidate).isascii():
+            return candidate
+    return candidates[-1]
+
+
+def stage_windows_circuit(
+    cfg: WineConfig,
+    circuit_path: str | pathlib.Path,
+) -> tuple[pathlib.Path, pathlib.Path]:
+    """Copy a circuit to the startup document EWB opens on Windows.
+
+    Returns ``(live_dir, staged_file)``.  Launch EWB with ``cwd=live_dir`` and
+    no arguments; it will open the staged copy on startup.
+    """
+    live_dir = windows_live_dir(cfg)
+    live_dir.mkdir(parents=True, exist_ok=True)
+    staged = live_dir / LIVE_DOCUMENT
+    shutil.copyfile(pathlib.Path(circuit_path), staged)
+    return live_dir, staged
+
+
 def launch_ewb(
     cfg: WineConfig,
     circuit_path: pathlib.Path | None = None,
@@ -347,7 +389,12 @@ def launch_ewb(
     cmd = build_launch_command(cfg, circuit_path=circuit_path, mode=mode)
     env = cfg.base_env()
 
-    proc = subprocess.Popen(cmd, cwd=str(cfg.ewb_dir), env=env)
+    cwd = cfg.ewb_dir
+    if IS_WINDOWS and circuit_path is not None:
+        # EWB ignores argv; it opens ./Files.ewb from its working directory.
+        cwd, _ = stage_windows_circuit(cfg, circuit_path)
+
+    proc = subprocess.Popen(cmd, cwd=str(cwd), env=env)
     if wait:
         proc.wait()
     return proc

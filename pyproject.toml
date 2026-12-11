@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ewb-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "MCP server, native .ewb codec, and EWB 5.12 launcher (native Windows / Wine on Linux)"
 readme = "README.md"
 requires-python = ">=3.10"

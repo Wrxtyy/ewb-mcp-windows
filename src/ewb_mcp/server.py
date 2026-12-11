@@ -76,7 +76,8 @@ def create_server(cfg: WineConfig | None = None) -> tuple[_MCPServer, _Workbench
             "Electronics Workbench 5.12 (EWB) workbench MCP server. "
             "Build circuits step-by-step with create_session -> add_component / add_instrument -> "
             "connect_pins -> validate_circuit -> render_preview / simulate_* / save_circuit, "
-            "or open existing .ewb files with open_circuit and control live EWB in Wine via "
+            "or open existing .ewb files with open_circuit and control live EWB "
+            "(native on Windows, Wine desktop on Linux) via "
             "open_in_ewb / run_in_ewb / screenshot_ewb."
         ),
     )

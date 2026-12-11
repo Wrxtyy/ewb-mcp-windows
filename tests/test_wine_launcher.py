@@ -13,6 +13,7 @@ from ewb_mcp.wine_launcher import (
     build_launch_command,
     linux_to_wine_path,
     run_doctor,
+    stage_windows_circuit,
 )
 
 
@@ -38,7 +39,8 @@ def test_build_launch_command_visible(tmp_path: pathlib.Path) -> None:
 
     if IS_WINDOWS:
         assert cmd[0].endswith("WEWB32.EXE")
-        assert cmd[1].endswith("sample.ewb")
+        # EWB ignores argv; the circuit is staged as Files.ewb at launch time.
+        assert len(cmd) == 1
     else:
         assert "explorer" in cmd
         assert "/desktop=EWB512,1280x960" in cmd
@@ -89,6 +91,18 @@ def test_headless_rejected_on_windows(tmp_path: pathlib.Path) -> None:
     cfg = WineConfig(ewb_dir=tmp_path, wineprefix=tmp_path / "pfx")
     with pytest.raises(RuntimeError, match="not supported on Windows"):
         build_launch_command(cfg, mode="headless")
+
+
+def test_stage_windows_circuit_uses_files_ewb(tmp_path: pathlib.Path) -> None:
+    circuit = tmp_path / "design.ewb"
+    circuit.write_bytes(b"CIRCUIT")
+    cfg = WineConfig(ewb_dir=tmp_path / "EWB512", wineprefix=tmp_path / "state")
+
+    live_dir, staged = stage_windows_circuit(cfg, circuit)
+
+    assert staged.name == "Files.ewb"
+    assert staged.parent == live_dir
+    assert staged.read_bytes() == b"CIRCUIT"
 
 
 def test_default_ewb_dir_honours_env(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:

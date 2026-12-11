@@ -69,6 +69,46 @@ def test_windows_headless_mode_rejected(tmp_path: pathlib.Path) -> None:
         ctrl.open_in_ewb(mode="headless", restart=False)
 
 
+@pytest.mark.skipif(not IS_WINDOWS, reason="Native launch backend is Windows-only")
+def test_windows_launch_stages_circuit_as_files_ewb(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ewb_dir = tmp_path / "EWB512"
+    ewb_dir.mkdir()
+    (ewb_dir / "WEWB32.EXE").write_bytes(b"MZ")
+    circuit = tmp_path / "design.ewb"
+    circuit.write_bytes(b"CIRCUIT")
+
+    cfg = WineConfig(ewb_dir=ewb_dir, wineprefix=tmp_path / "state")
+    ctrl = EWBGuiController(cfg)
+    captured: dict[str, object] = {}
+
+    class FakeProc:
+        pid = 4242
+
+        def poll(self) -> None:
+            return None
+
+    def fake_popen(cmd: list[str], cwd: str | None = None, **kwargs: object) -> FakeProc:
+        captured["cmd"] = cmd
+        captured["cwd"] = pathlib.Path(cwd or "")
+        return FakeProc()
+
+    monkeypatch.setattr("subprocess.Popen", fake_popen)
+    monkeypatch.setattr("ewb_mcp.gui_controller.ensure_prefix", lambda cfg: cfg.wineprefix)
+    monkeypatch.setattr(
+        ctrl, "_find_window", lambda: {"handle": 1, "pid": 4242, "title": "EWB"}
+    )
+
+    result = ctrl.open_in_ewb(circuit, restart=False)
+
+    live_dir = pathlib.Path(captured["cwd"])  # type: ignore[arg-type]
+    assert live_dir.name == "live"
+    assert (live_dir / "Files.ewb").read_bytes() == b"CIRCUIT"
+    assert len(captured["cmd"]) == 1  # type: ignore[arg-type]
+    assert result["document"] == "Files.ewb"
+
+
 def test_crop_with_pillow_fallback(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

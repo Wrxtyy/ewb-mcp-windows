@@ -30,6 +30,7 @@ from ewb_mcp.wine_launcher import (
     WindowMode,
     ensure_prefix,
     linux_to_wine_path,
+    stage_windows_circuit,
 )
 
 CropMode = Literal["circuit", "canvas", "full"]
@@ -385,6 +386,9 @@ class EWBGuiController:
             )
 
         cpath: pathlib.Path | None = None
+        if circuit_path is None and self._current_circuit is not None:
+            # Restart the last circuit instead of launching a blank window.
+            circuit_path = self._current_circuit
         if circuit_path is not None:
             cpath = pathlib.Path(circuit_path).expanduser().resolve()
             if not cpath.exists():
@@ -417,14 +421,27 @@ class EWBGuiController:
             raise EWBGuiError(str(exc)) from exc
 
         cmd = [str(self.cfg.wewb_exe.expanduser().resolve())]
-        if cpath is not None:
-            cmd.append(str(cpath))
+        cwd = self.cfg.ewb_dir
+        staged: pathlib.Path | None = None
+        launch_source = cpath
+        if launch_source is None:
+            # Even a blank session needs a startup document; otherwise EWB pops
+            # the modal "Could not open file" box and ignores the menu.
+            template = self.cfg.ewb_dir / "UNTITLED.EWB"
+            if template.exists():
+                launch_source = template
+        if launch_source is not None:
+            # EWB 5.12 ignores command-line arguments.  It opens ``Files.ewb``
+            # from its working directory on startup, so stage the circuit there
+            # instead of driving the File->Open dialog (which hangs on a modal
+            # "Could not open file" box if the startup file is missing).
+            cwd, staged = stage_windows_circuit(self.cfg, launch_source)
 
         self._mode = mode
         self._current_circuit = cpath
         self._ewb_proc = subprocess.Popen(
             cmd,
-            cwd=str(self.cfg.ewb_dir),
+            cwd=str(cwd),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
@@ -443,7 +460,14 @@ class EWBGuiController:
                 )
             time.sleep(0.25)
 
-        return self.status()
+        result = self.status()
+        if staged is not None and cpath is not None:
+            result["document"] = staged.name
+            result["staged_copy"] = str(staged)
+            result["note"] = (
+                "EWB opens the staged copy; save canonical changes with save_circuit."
+            )
+        return result
 
     def _open_in_ewb_wine(
         self,

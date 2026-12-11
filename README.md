@@ -99,6 +99,11 @@ The live GUI tools then work directly on the native window:
 `open_in_ewb`, `run_in_ewb` (Ctrl+G), `screenshot_ewb`, `send_ewb_shortcut`,
 `ewb_gui_status`, `stop_ewb`.
 
+> **Startup file:** EWB 5.12 ignores command-line arguments and opens
+> `Files.ewb` from its working directory on start. `ewb-launch open` /
+> `open_in_ewb` stage the circuit under that name automatically, so no
+> File→Open dialog or GUI automation is involved.
+
 > **Headless mode:** not available on Windows (there is no Xvfb). Use
 > `mode="visible"`; if EWB is minimised, screenshots restore and capture it.
 
@@ -186,10 +191,22 @@ windowrulev2 = center, class:^(explorer\.exe)$, title:^(EWB512 - Wine desktop)$
 | **SPICE & Simulation** | `export_spice`, `import_spice`, `simulate_dc_op`, `simulate_dc_sweep`, `simulate_ac_bode`, `simulate_transient` |
 | **Live EWB GUI** | `open_in_ewb`, `run_in_ewb`, `screenshot_ewb`, `send_ewb_shortcut`, `ewb_gui_status`, `stop_ewb` |
 
+## Agent skill
+
+`.opencode/skill/ewb-workbench/SKILL.md` is a compact, model-facing playbook for
+this project: golden path, Windows launch quirks, geometry cheat sheet and
+token-budget rules. It is plain Markdown and can be copied into any agent
+runtime that loads skills.
+
 ---
 
 ## Troubleshooting (Windows)
 
+- **"Could not open file" at startup, or File→Open stops working** — EWB did not
+  find its startup document `Files.ewb` in the working directory; the modal box
+  then swallows every menu command. Call `stop_ewb`, then `open_in_ewb` (it
+  stages the circuit automatically). Never start `WEWB32.EXE` from an arbitrary
+  folder and then try to drive the file dialog.
 - **`WEWB32.EXE not found`** — set `EWB_DIR` to the folder that *directly* contains
   `WEWB32.EXE` (not its parent), then rerun `ewb-launch doctor`.
 - **EWB refuses to start / "another instance is running"** — close EWB and delete the
